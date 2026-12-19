@@ -63,27 +63,25 @@ static int ask_cores(struct answer* got) {
 // them. Huawei's 5.10.43 for the Kirins gives each new thread, and each child, a key of its own:
 // there all cores agree within a thread, and no two threads or children do. A child is enough to
 // see it, and a second thread in one is not to be had: fork() leaves it without Go's threads, and
-// pthread_create() could wait for a lock one of them held.
-static int ask_twice(struct answer* out) {
+// pthread_create() could wait for a lock one of them held. A child that fails leaves no answers,
+// and the other's stand.
+static void ask_twice(struct answer* out) {
   size_t len = sizeof(struct answer) * kCores * kAsks;
   struct answer* got = mmap(0, len, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
-  if (got == MAP_FAILED) return -1;
-  int failed = 0;
-  for (int i = 0; i < kAsks && !failed; ++i) failed = ask_cores(got + i * kCores);
+  if (got == MAP_FAILED) return;
+  for (int i = 0; i < kAsks; ++i)
+    if (ask_cores(got + i * kCores) != 0) memset(got + i * kCores, 0, sizeof(struct answer) * kCores);
   memcpy(out, got, len);
   munmap(got, len);
-  return failed;
 }
 */
 import "C"
 
 // pacgaByCore asks each core this process may run on, then each again from a second child.
-// Empty where that fails.
+// Empty where both fail.
 func pacgaByCore() []coreCode {
 	var got [C.kCores * C.kAsks]C.struct_answer
-	if C.ask_twice(&got[0]) != 0 {
-		return nil
-	}
+	C.ask_twice(&got[0])
 	var cores []coreCode
 	for i, a := range got {
 		if a.state != 0 {
