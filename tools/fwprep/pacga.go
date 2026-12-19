@@ -8,7 +8,7 @@ import (
 )
 
 // coreCode is what one processor core makes of PACGA for the operands every core was given, or
-// that it traps on the instruction. A core is listed once for each thread that asked it.
+// that it traps on the instruction. A core is listed once for each child that asked it.
 type coreCode struct {
 	cpu   int
 	code  uint64
